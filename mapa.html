@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Zonas Afectadas — Al Tiro Tuxpan</title>
+
+  <!-- Leaflet.js CSS -->
+  <link rel="stylesheet"
+    href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css" />
+
+  <!-- Estilos globales -->
+  <link rel="stylesheet" href="css/styles.css" />
+
+  <style>
+    /* ============================================================
+       ESTILOS ESPECÍFICOS DE MAPA.HTML
+       ============================================================ */
+    html, body { height: 100%; overflow: hidden; }
+
+    body { display: flex; flex-direction: column; }
+
+    /* ── TOPBAR ── */
+    .topbar {
+      height: 56px;
+      background: var(--color-dark);
+      border-bottom: 1px solid var(--color-dark-mid);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 1.5rem;
+      flex-shrink: 0;
+      z-index: 500;
+    }
+
+    .topbar-brand { font-family: var(--font-title); font-size: 1rem; color: var(--color-blue-light); }
+    .topbar-brand span { color: var(--color-orange); }
+
+    .topbar-title {
+      font-family: var(--font-title);
+      font-size: 0.9rem;
+      color: var(--color-gray);
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+
+    .btn-back {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.4rem;
+      background: transparent;
+      border: 1.5px solid var(--color-dark-mid);
+      color: var(--color-white);
+      font-family: var(--font-title);
+      font-size: 0.8rem;
+      letter-spacing: 0.05em;
+      padding: 0.4rem 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: var(--transition);
+      text-decoration: none;
+    }
+    .btn-back:hover { border-color: var(--color-blue-light); color: var(--color-blue-light); }
+
+    /* ── LAYOUT ── */
+    .map-layout { display: flex; flex: 1; overflow: hidden; }
+
+    /* ── SIDEBAR ── */
+    .sidebar {
+      width: 320px;
+      background: var(--color-dark);
+      border-right: 1px solid var(--color-dark-mid);
+      display: flex;
+      flex-direction: column;
+      flex-shrink: 0;
+      overflow-y: auto;
+      z-index: 400;
+      transition: transform var(--transition);
+    }
+
+    .sidebar-section { padding: 1.25rem 1.25rem 0; }
+    .sidebar-section + .sidebar-section { border-top: 1px solid var(--color-dark-mid); margin-top: 1.25rem; padding-top: 1.25rem; }
+
+    .sidebar-label {
+      font-family: var(--font-title);
+      font-size: 0.68rem;
+      letter-spacing: 0.18em;
+      text-transform: uppercase;
+      color: var(--color-blue-light);
+      margin-bottom: 1rem;
+    }
+
+    /* Filtros */
+    .filter-group { display: flex; flex-direction: column; gap: 0.6rem; }
+
+    .filter-item { display: flex; align-items: center; gap: 0.65rem; cursor: pointer; user-select: none; }
+
+    .filter-item input[type="checkbox"] {
+      appearance: none;
+      -webkit-appearance: none;
+      width: 18px; height: 18px;
+      border: 2px solid var(--color-dark-mid);
+      border-radius: 4px;
+      cursor: pointer;
+      position: relative;
+      transition: var(--transition);
+      flex-shrink: 0;
+    }
+    .filter-item input[type="checkbox"]:checked { background: var(--color-blue-strong); border-color: var(--color-blue-strong); }
+    .filter-item input[type="checkbox"]:checked::after { content: '✓'; position: absolute; top:50%; left:50%; transform:translate(-50%,-52%); color: white; font-size: 11px; font-family: sans-serif; }
+
+    .filter-dot   { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+    .filter-label { font-size: 0.85rem; color: var(--color-white); }
+    .filter-count { margin-left: auto; background: var(--color-dark-mid); color: var(--color-gray); font-family: var(--font-title); font-size: 0.7rem; padding: 2px 7px; border-radius: 100px; }
+
+    /* Estadísticas */
+    .stats-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0.75rem; }
+
+    .stat-box { background: var(--color-black); border: 1px solid var(--color-dark-mid); border-radius: var(--radius); padding: 0.75rem; text-align: center; }
+    .stat-box-num   { font-family: var(--font-title); font-size: 1.5rem; color: var(--color-blue-light); line-height: 1; }
+    .stat-box-label { font-size: 0.72rem; color: var(--color-gray); margin-top: 0.3rem; }
+
+    /* Leyenda */
+    .legend { display: flex; flex-direction: column; gap: 0.55rem; }
+    .legend-item { display: flex; align-items: center; gap: 0.65rem; font-size: 0.82rem; color: var(--color-gray); }
+    .legend-icon { width: 14px; height: 14px; border-radius: 50%; flex-shrink: 0; }
+
+    /* Toggle móvil */
+    .panel-toggle {
+      display: none;
+      position: fixed;
+      bottom: 1.5rem; left: 1rem;
+      z-index: 600;
+      background: var(--color-blue-strong);
+      color: white;
+      border: none;
+      border-radius: 50%;
+      width: 48px; height: 48px;
+      font-size: 1.2rem;
+      cursor: pointer;
+      box-shadow: 0 4px 16px rgba(21,101,192,0.5);
+      transition: var(--transition);
+    }
+    .panel-toggle:hover { background: var(--color-blue-light); }
+
+    /* ── MAPA ── */
+    #map { flex: 1; background: #0d1117; }
+
+    /* Popup de Leaflet */
+    .leaflet-popup-content-wrapper {
+      background: var(--color-dark) !important;
+      color: var(--color-white) !important;
+      border: 1px solid var(--color-dark-mid) !important;
+      border-radius: var(--radius) !important;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.6) !important;
+      font-family: var(--font-body);
+    }
+    .leaflet-popup-tip { background: var(--color-dark) !important; }
+
+    .leaflet-control-attribution {
+      background: rgba(10,10,15,0.7) !important;
+      color: var(--color-gray) !important;
+      font-size: 10px !important;
+    }
+
+    /* ── RESPONSIVE ── */
+    @media (max-width: 768px) {
+      .sidebar {
+        position: fixed;
+        top: 56px; left: 0; bottom: 0;
+        transform: translateX(-100%);
+        z-index: 600;
+      }
+      .sidebar.open { transform: translateX(0); }
+      .panel-toggle { display: flex; align-items: center; justify-content: center; }
+      .topbar-title { display: none; }
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ── TOPBAR ── -->
+  <header class="topbar">
+    <div class="topbar-brand">¡<span>Al Tiro</span> Tuxpan!</div>
+    <div class="topbar-title">🗺️ Zonas Afectadas</div>
+    <a href="index.html" class="btn-back">← Volver al inicio</a>
+  </header>
+
+  <!-- ── LAYOUT ── -->
+  <div class="map-layout">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar" id="sidebar">
+
+      <!-- FILTROS -->
+      <div class="sidebar-section">
+        <p class="sidebar-label">Filtrar por tipo</p>
+        <div class="filter-group">
+
+          <label class="filter-item">
+            <input type="checkbox" id="f-drenaje" checked onchange="applyFilters()" />
+            <span class="filter-dot" style="background:#FF6D00; box-shadow:0 0 6px #FF6D00;"></span>
+            <span class="filter-label">Drenaje / Inundación</span>
+            <span class="filter-count" id="cnt-drenaje">0</span>
+          </label>
+
+          <label class="filter-item">
+            <input type="checkbox" id="f-inseguridad" checked onchange="applyFilters()" />
+            <span class="filter-dot" style="background:#42A5F5; box-shadow:0 0 6px #42A5F5;"></span>
+            <span class="filter-label">Inseguridad / Alumbrado</span>
+            <span class="filter-count" id="cnt-inseguridad">0</span>
+          </label>
+
+          <label class="filter-item">
+            <input type="checkbox" id="f-bache" checked onchange="applyFilters()" />
+            <span class="filter-dot" style="background:#FFD600; box-shadow:0 0 6px #FFD600;"></span>
+            <span class="filter-label">Baches / Infraestructura</span>
+            <span class="filter-count" id="cnt-bache">0</span>
+          </label>
+
+          <label class="filter-item">
+            <input type="checkbox" id="f-otro" checked onchange="applyFilters()" />
+            <span class="filter-dot" style="background:#aaaaaa;"></span>
+            <span class="filter-label">Otros reportes</span>
+            <span class="filter-count" id="cnt-otro">0</span>
+          </label>
+
+        </div>
+      </div>
+
+      <!-- ESTADÍSTICAS -->
+      <div class="sidebar-section">
+        <p class="sidebar-label">Resumen</p>
+        <div class="stats-grid">
+          <div class="stat-box">
+            <div class="stat-box-num" id="total-marcadores">0</div>
+            <div class="stat-box-label">Reportes totales</div>
+          </div>
+          <div class="stat-box">
+            <div class="stat-box-num" id="total-colonias">0</div>
+            <div class="stat-box-label">Colonias</div>
+          </div>
+          <div class="stat-box" style="grid-column:span 2; border-color:rgba(255,109,0,0.25)">
+            <div class="stat-box-num" style="color:var(--color-orange)" id="total-urgentes">0</div>
+            <div class="stat-box-label">Casos urgentes</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- LEYENDA -->
+      <div class="sidebar-section">
+        <p class="sidebar-label">Leyenda</p>
+        <div class="legend">
+          <div class="legend-item">
+            <div class="legend-icon" style="background:#FF6D00;"></div>
+            Drenaje / Inundación
+          </div>
+          <div class="legend-item">
+            <div class="legend-icon" style="background:#42A5F5;"></div>
+            Inseguridad / Alumbrado
+          </div>
+          <div class="legend-item">
+            <div class="legend-icon" style="background:#FFD600;"></div>
+            Baches / Infraestructura
+          </div>
+          <div class="legend-item">
+            <div class="legend-icon" style="background:#aaa;"></div>
+            Otros reportes
+          </div>
+        </div>
+      </div>
+
+      <!-- NOTA -->
+      <div class="sidebar-section" style="padding-bottom:1.5rem;">
+        <p style="font-size:0.78rem; color:var(--color-gray); line-height:1.6;">
+          💡 Haz clic en cualquier marcador para ver los detalles del reporte.
+          Usa los filtros para mostrar u ocultar categorías.
+        </p>
+      </div>
+
+    </aside><!-- /sidebar -->
+
+    <!-- MAPA -->
+    <div id="map"></div>
+
+  </div><!-- /map-layout -->
+
+  <!-- Toggle panel móvil -->
+  <button class="panel-toggle" onclick="togglePanel()" title="Filtros">⚙</button>
+
+  <!-- Leaflet.js -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+
+  <!-- Lógica del mapa -->
+  <script src="js/mapa.js"></script>
+
+</body>
+</html>
